@@ -1,182 +1,220 @@
 hl7_tea
 ==========
-![Alt text](img/hl7_tea.jpeg)
+<img src="img/hl7_tea.png" alt="HL7 Tea" height="300"/>
 
-**hl7_tea** is a package for parsing and manipulating HL7 data.
 
-# Installation
+**hl7_tea** is a package for parsing and transforming and manipulating and transmitting **HL7v2** data.
+
+## Table of Contents
+- [Installation](#installation)
+- [Loading HL7v2 Data](#load-hl7v2-data)
+- [Retrieving Data](#retriving-data)
+- [Setting Field Values](#setting-field-values)
+- [Inspecting Message](#inspecting-messages)
+- [Data Mapping](#data-mapping)
+- [Promotions](#promotions)
+- [Tranformation](#transformation)
+- [MLLP Data Transport](#mllp-data-transport)
+- [Helper Functions](#helper_functions)
+- [Development Requests](#development-requests)
+- [Running the unittests](#running-the-unittests)
+
+
+## Installation
 You can install it using pip:
 `pip install hl7_tea`
 
 
-## Parsing data
-Example 1:
+## Loading HL7v2 data
+Example:
 ```python
 from hl7_tea import Message
 msg_str = """MSH|^~\\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
 EVN|A03|202403270202|||UNKNOWN^RUN^MIDNT^^^^^^^^^^U|20240326
-PID|1||RC123^^^^MR^RCH~9872360649^^^^HCN^RCH~123^^^^PI^RCH~E456^^^^EMR^RCH~66292A7E8541^^^^PT^RCH||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
+PID|1||RC123^^^^MR^A~9872360649^^^^HCN^B~123^^^^PI^A~E456^^^^EMR^B~66292A7E8541^^^^PT^A||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
 PV1|1|O|RC.ERZ1|||ER-ERIN1^ERERINZ1-1^IRM|LABTESTG1^Labtest^Generic Doc1^Doc1^^^MD^^^^^^XX|||||||||||RCR||CL|||||||||||||||||||RCH||DIS|||202309081450|202403260001|
 GT1|768||Doe^Jane
 ZFH|CVC|V|F||test1@gmail.com
-ZFH|CVC|C|F||test2@gmail.com,hi^there"""
+ZFH|CVC|C|F||test2@gmail.com|hi^there"""
 
 msg = Message(msg_str)
-
-print(msg.get_field('GT1-3.2'))
 ```
-
+ 
 ```shell
 Jane
 ```
+## Retrieving Data:
+You can retrieve data by calling `get_field_one` or `get_field_all`.
+`get_field_one` returns a string value and is the most commonly used method.
+`get_field_all` returns a list of string. It can be used either when you have repeated fields or repeated segments.
 
 Example 2:
 ```python
-print(msg.get_repeated_fields('PID-3'))
+print(msg.get_field_all('PID-3'))
 ```
 
 ```shell
-[<PID-3:RC123^^^^MR^RCH>, <PID-3:9872360649^^^^HCN^RCH>, <PID-3:123^^^^PI^RCH>, <PID-3:E456^^^^EMR^RCH>, <PID-3:66292A7E8541^^^^PT^RCH>]
+['RC123^^^^MR^RCH', '9872360649^^^^HCN^RCH', '123^^^^PI^RCH', 'E456^^^^EMR^RCH', '66292A7E8541^^^^PT^RCH']
 ```
+The example below shows how you can loop through values using `get_field_all` and check a subfield using `get_subfield`.
 
-Example 3:
+Example:
 ```python
-for pid3 in msg.get_repeated_fields('PID-3'):
-    print('PID-3.5 = ', pid3.get_sub(5))
+from hl7_tea.core import get_subfield
+for pid3 in msg.get_field_all('PID-3'):
+    if get_subfield(pid3, 6) == 'A':
+        print('PID-3.5 = ', get_subfield(pid3, 5))
 ```
 
 ```shell
 PID-3.5 =  MR
-PID-3.5 =  HCN
 PID-3.5 =  PI
-PID-3.5 =  EMR
 PID-3.5 =  PT
 ```
 
-## Data mapping
-You can map fields using the method `direct_map`.
-You can specify either the segment name, or field or subfield.
-Example 4:
-```python
-res = msg.direct_map('MSH', 'PID', 'PV1-1', 'PV1-2', 'PV1-3', 'PV1-6.1')
-print(res)
-```
-
-```shell
-MSH|^~\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
-PID|1||RC123^^^^MR^RCH~9872360649^^^^HCN^RCH~123^^^^PI^RCH~E456^^^^EMR^RCH~66292A7E8541^^^^PT^RCH||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
-(venv) kouroshparsa@Kouroshs-MacBook-Pro hl7_tea % python test.py
-MSH|^~\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
-PID|1||RC123^^^^MR^RCH~9872360649^^^^HCN^RCH~123^^^^PI^RCH~E456^^^^EMR^RCH~66292A7E8541^^^^PT^RCH||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
-PV1|1|O|RC.ERZ1|||ER-ERIN1
-```
-
-Example 5: This example demonstrates how to map repeated fields.
+Example: You loop through the segments and inspect them or modify them in a loop:
 ```python
 msg = Message(msg_str)
-res = msg.direct_map('MSH', 'PID', 'PV1', 'GT1')
+for seg in msg.segments:
+    if seg.name == 'ZFH':
+        print(seg.get_field_one('ZFH-5'))```
+```shell
+test1@gmail.com
+test2@gmail.com
+```
 
-# We only want to map patient identifiers whose
-# Identifier Type Code is 'MR'
-res.remove_field('PID-3')
-pid3_to_map = []
-for pid3 in msg.get_repeated_fields('PID-3'):
-    if pid3.get_sub(5) == 'MR':
-        pid3_to_map.append(pid3)
+Note that the segments variable is a list of Segment objects.
 
-res.set_repeated_fields(pid3_to_map)
+## Setting Field Values
+To set field values use `set_field` as shown below:
+```python
+msg.set_field('ZFH-2', '123')
+```
+
+Example: This example shows how to set sub-fields:
+```python
+msg = Message(msg_str)
+sub_field = msg.get_field_one('PV1-6.3')
+print(sub_field)
+```
+
+```shell
+IRM
+```
+
+If you want to remove a field, use the `remove_field` method but be warned that this will shift all following fields.
+```python
+msg.remove_field('ZFH-2')
+```
+If you just want to empty the value, you must do it like this:
+```python
+msg.set_field('ZFH-2', '')
+```
+
+## Inspecting Messages
+The `content` property gives you the hl7 message.
+```
+res =  msg.content
+```
+Note that it uses carriage return rather than line feedback which can be confusing in the terminal.
+If you cast msg to str, then it will have '\r\n' which is more suitable for terminal debugging.
+
+## Data Mapping
+There are currently 2 methods of mapping supported:
+- **Direct Mapping:** you can specify the segment name and optionally the field and they will be directly copied
+- **Conditional Mapping:** you can specify a condition in the form of a function and pass it to map.
+The condition can be on the segment of the field. 
+ 
+You can map fields using the method `direct_map`.
+You can specify either the segment name, or field or subfield.
+
+Example:
+```python
+from hl7_tea import Message
+from hl7_tea.core.mapper import direct_map, conditional_map
+src = Message(TEST_MSG)
+dst = Message()
+res = direct_map(src, dst, ['MSH', 'PID', 'PV1-1', 'PV1-2', 'PV1-3', 'PV1-6.1'])
 print(res)
 ```
 
 ```shell
 MSH|^~\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
-PID|1||RC123^^^^MR^RCH||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
-PV1|1|O|RC.ERZ1|||ER-ERIN1^ERERINZ1-1^IRM|LABTESTG1^Labtest^Generic Doc1^Doc2^^^MD^^^^^^XX|||||||||||RCR||CL|||||||||||||||||||RCH||DIS|||202309081450|202403260001|
-GT1|768||Doe^Jane
+PID|1||RC123^^^^MR^A~9872360649^^^^HCN^B~123^^^^PI^A~E456^^^^EMR^B~66292A7E8541^^^^PT^A||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
+PV1|1|O|RC.ERZ1|||ER-ERIN1
+```
+Note that the mapper keeps the order of the segments.
+
+Example: This example demonstrates **conditional mapping** of repeated fields.
+```python
+from hl7_tea import Message
+from hl7_tea.core import get_subfield
+from hl7_tea.core.mapper import direct_map, conditional_map
+
+src = Message(msg_str)
+dst = Message()
+direct_map(src, dst,['MSH'])
+
+
+dst.set_field('PID-3', '')
+def pid3_mapping_condition(pid3)->bool:
+    return get_subfield(pid3, 6) == 'A'
+
+conditional_map(src, dst, 'PID-3', pid3_mapping_condition)
+print(dst)
 ```
 
+```shell
+MSH|^~\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
+PID|||RC123^^^^MR^A~123^^^^PI^A~66292A7E8541^^^^PT^A
+```
+
+## Promotions
 Example 6: The example below demonstrate how you can promote properties:
 ```python
 msg.promote({'message_type': 'MSH-9.1',
              'trigger_event': 'MSH-9.2'})
-print(msg.message_type)
+print(msg.get_promotion('message_type'))
 ```
 
 ```shell
 ADT
 ```
 
-Example 7: You can view the segments like so
+## Transformation
+Transformation allows you to substitute values in the message. Below is the list of possible substitutions:
+
+| Value    | Description |
+| --------- | ------- |
+| {now}     | Inserts the current date/time in the 12 digit format        |
+| {now.12}     | Same as {now}        |
+| {now.14}     | Inserts the current date/time in the 14 digit format        |
+| {random_num}          | Generates a random 6 digit number        |
+| {random_first_name}          | Generates a random first name        |
+| {random_last_name}          | Generates a random last name        |
+
+Example: Put a random first name into PID-5.2 and print the value
 ```python
-print(msg.segments)
-```
-```shell
-OrderedDict({'MSH': [['^~\\&', 'ADM', 'RCH', '', '', '202403270202', '', 'ADT^A03', '4425797', 'P', '2.4', '', '', '', 'NE']], 'EVN': [['A03', '202403270202', '', '', 'UNKNOWN^RUN^MIDNT^^^^^^^^^^U', '20240326']], 'PID': [['1', '', 'RC123^^^^MR^RCH~9872360649^^^^HCN^RCH~123^^^^PI^RCH~E456^^^^EMR^RCH~66292A7E8541^^^^PT^RCH', '', 'MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A', '', '19690414', 'F', '', '', '123 MAIN ST^^Seattle^WA^12345^CAN', '', '(896)321-4545^PRN^CELL', '', 'ENG', '', '', 'RC1234/24', '3452353232']], 'PV1': [['1', 'O', 'RC.ERZ1', '', '', 'ER-ERIN1^ERERINZ1-1^IRM', 'LABTESTG1^Labtest^Generic Doc1^Doc2^^^MD^^^^^^XX', '', '', '', '', '', '', '', '', '', '', 'RCR', '', 'CL', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'RCH', '', 'DIS', '', '', '202309081450', '202403260001', '']], 'GT1': [['768', '', 'Doe^Jane']], 'ZFH': [['CVC', 'V', 'F', '', 'test1@gmail.com'], ['CVC', 'C', 'F', '', 'test2@gmail.com,hi^there']]})
-```
-
-As you can see, it an OrderedDict. The values are lists because some segments such as OBX can appear several times.
-
-If you want to remove a field, use the `remove_field` method.
-```python
-msg.remove_field('ZFH-2')
-print(msg)
+msg = Message(msg = Message(msg_str))
+specs = {"PID-5.2": "{random_first_name}"}
+msg.transform(specs)
+fname = msg.get_field_one('PID-5.2')
+print(fname)
 ```
 
-Note that if you print the message, it displays the content with new line characters for the convenience but the correct HL7 format uses carriage return instead. If you want to get the string representation with carriage returns, you can call the `content` method like so:
-```
-res =  msg.content()
-```
-
-You can also update fields like so:
-```python
-msg.set_field('GT1-1', 'ABC')
-print(msg)
-```
-
-```shell
-MSH|^~\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
-EVN|A03|202403270202|||UNKNOWN^RUN^MIDNT^^^^^^^^^^U|20240326
-PID|1||RC123^^^^MR^RCH~9872360649^^^^HCN^RCH~123^^^^PI^RCH~E456^^^^EMR^RCH~66292A7E8541^^^^PT^RCH||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
-PV1|1|O|RC.ERZ1|||ER-ERIN1^ERERINZ1-1^IRM|LABTESTG1^Labtest^Generic Doc1^Doc2^^^MD^^^^^^XX|||||||||||RCR||CL|||||||||||||||||||RCH||DIS|||202309081450|202403260001|
-GT1|ABC||Doe^Jane
-ZFH|CVC||F||test1@gmail.com
-ZFH|CVC||F||test2@gmail.com,hi^ther
-```
-
-Example: This example shows how to set subfields:
-```python
-msg = Message(msg_str)
-pid_field = msg.get_field('PV1-6')
-print(pid_field)
-print('value is:', pid_field.value)
-print('sub=', pid_field.get_sub(2))
-pid_field.set_sub(2, 'X')
-print(pid_field)
-print(msg)
-```
-
-```shell
-<PV1-6:ER-ERIN1^ERERINZ1-1^IRM>
-value is: ER-ERIN1^ERERINZ1-1^IRM
-sub= ERERINZ1-1
-<PV1-6:ER-ERIN1^X^IRM>
-MSH|^~\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
-EVN|A03|202403270202|||UNKNOWN^RUN^MIDNT^^^^^^^^^^U|20240326
-PID|1||RC123^^^^MR^RCH~9872360649^^^^HCN^RCH~123^^^^PI^RCH~E456^^^^EMR^RCH~66292A7E8541^^^^PT^RCH||MICROTEST^CRIT^ONE^^^^L~OPENHOUSE^CRIT^ONE^^^^A||19690414|F|||123 MAIN ST^^Seattle^WA^12345^CAN||(896)321-4545^PRN^CELL||ENG|||RC1234/24|3452353232
-PV1|1|O|RC.ERZ1|||ER-ERIN1^X^IRM|LABTESTG1^Labtest^Generic Doc1^Doc2^^^MD^^^^^^XX|||||||||||RCR||CL|||||||||||||||||||RCH||DIS|||202309081450|202403260001|
-GT1|768||Doe^Jane
-ZFH|CVC|V|F||test1@gmail.com
-ZFH|CVC|C|F||test2@gmail.com,hi^there
-```
-## Helper functions
+## Helper Functions
 
 Example: To get patient's age:
 ```python
 print(msg.get_patient_age())
 ```
 
-## MLLP data transport
-Below is an example for sending and receiving MLLP messages:
+## MLLP Data Transport
+You can use `send_message` to send mllp message. The method signature is shown below.
+```python
+send_message(msg: str, host: str, port: int, should_ack: bool=False, timeout: int=5)
+```
+Here is an example for sending and receiving MLLP messages:
 
 Example: Sending a message:
 ```python
@@ -188,7 +226,7 @@ PID|1||RC123^^^^MR^RCH~9872360649^^^^HCN^RCH~123^^^^PI^RCH~E456^^^^EMR^RCH~6629$
 PV1|1|O|RC.ERZ1|||ER-ERIN1^ERERINZ1-1^IRM|LABTESTG1^Labtest^Generic Doc1^Doc2^^$
 GT1|768||Doe^Jane
 ZFH|CVC|V|F||test1@gmail.com
-ZFH|CVC|C|F||test2@gmail.com,hi^there"""
+ZFH|CVC|C|F||test2@gmail.com|hi^there"""
 
 send_message(msg_str, 'localhost', 6000)
 ```
@@ -198,8 +236,16 @@ Example: Receiving a message:
 from hl7_tea.mllp.listener import MllpListener
 class Listener(MllpListener):
     def handle_data(self, msg):
-        print('PID-7=', msg.get_field('PID-7').value)
+        print('PID-7=', msg.get_field_one('PID-7'))
 
 listener = Listener()
 listener.start(6000)
 ```
+
+## Development Requests
+Feel free to reach out if you want to request a new feature.
+
+## Running the unittests
+Developers can run the tests this way:
+
+`python -m unittest discover -s hl7_tea.tests -v`
