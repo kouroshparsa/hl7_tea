@@ -2,7 +2,6 @@
 This module test HL7v2 parsing features
 """
 import unittest
-from hl7_tea import Message
 from hl7_tea.mllp.listener import MllpListener
 
 TEST_MSG = """MSH|^~\\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE

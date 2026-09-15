@@ -27,4 +27,3 @@ def send_message(msg: str, host: str, port: int, should_ack: bool=False, timeout
         if should_ack:
             ack = s.recv(4096).decode()
     return ack
-

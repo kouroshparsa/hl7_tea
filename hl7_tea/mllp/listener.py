@@ -23,6 +23,7 @@ class MllpListener:
         """ This is an empty handler that users can overwride to handle incoming messages """
 
     def create_acknowledgement(self, data: str):
+        """ Creates and returns a string acknowledgement message """
         msg = Message(data)
         sending_app = msg.get_field_one('MSH-3')
         sending_fac = msg.get_field_one('MSH-4')

@@ -1,4 +1,4 @@
-
+""" This is the core package for HL7 parsing """
 def get_subfield(field: str, ind: int)-> str:
     """ gets a subfield from a field value """
     parts = field.split('^')

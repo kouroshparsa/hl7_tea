@@ -9,12 +9,13 @@ https://github.com/kouroshparsa/hl7_tea
 """
 from setuptools import setup, find_packages
 
-version = '2.0.0'
+VERSION = '2.0.1'
+
 setup(
     name='hl7_tea',
-    version=version,
+    version=VERSION,
     url='https://github.com/kouroshparsa/hl7_tea',
-    download_url='https://github.com/kouroshparsa/hl7_tea/packages/%s' % version,
+    download_url='https://github.com/kouroshparsa/hl7_tea',
     license='GNU',
     author='Kourosh Parsa',
     author_email="kouroshtheking@gmail.com",

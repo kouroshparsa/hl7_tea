@@ -123,7 +123,8 @@ class Message:
         """ returns string content of the message """
         lines = []
         for seg in self.segments:
-            lines.append(f'{seg.name}|{'|'.join(seg.fields)}')
+            joined_parts = '|'.join(seg.fields)
+            lines.append(f'{seg.name}|{joined_parts}')
         return '\r'.join(lines)
 
     def __repr__(self):
@@ -136,15 +137,15 @@ class Message:
         self.promotions.update(values)
 
     def get_promotion(self, key):
+        """ returns the value of the promoted key """
         return self.get_field_one(self.promotions[key])
 
-    def get_patient_age(self):
+    def get_patient_age(self, today: datetime=datetime.today()):
         """ Retrieves patient's age from PID segment """
         pid7 = self.get_field_one('PID-7')
         if not pid7.isnumeric():
             return None
 
         dob = datetime.strptime(pid7, '%Y%m%d')
-        today = datetime.today()
         age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
         return age

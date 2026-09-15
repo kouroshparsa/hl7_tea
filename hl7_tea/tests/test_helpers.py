@@ -2,6 +2,7 @@
 This module test HL7v2 parsing features
 """
 import unittest
+from datetime import datetime
 from hl7_tea import Message
 
 TEST_MSG = """MSH|^~\\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
@@ -18,7 +19,8 @@ class TestHelpers(unittest.TestCase):
     def test_get_patient_age(self):
         """ validate get_patient_age """
         msg = Message(TEST_MSG)
-        self.assertEqual(56, msg.get_patient_age())
+        today = datetime(2025, 5, 12, 11, 59)
+        self.assertEqual(56, msg.get_patient_age(today))
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ This module encapsulates segment data
 from hl7_tea.core.path_helper import HL7Path
 
 class Segment:
+    """ Represents an HL7 segment """
     def __init__(self, name: str, fields: list):
         self.name = name
         self.fields = fields  # each row can have "~" and "^" because it is the whole segment except for the segment name
