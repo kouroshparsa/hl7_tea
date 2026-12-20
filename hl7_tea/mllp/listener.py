@@ -6,41 +6,28 @@ import threading
 import logging
 import traceback
 from hl7_tea import Message
+from hl7_tea.mllp.acknowledgement import MLLPAcknowledgement
+from hl7_tea.mllp.framing import MllpFrameReader, DEFAULT_MAX_MESSAGE_SIZE
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s: %(message)s')
 logger = logging.getLogger(__name__)
-
-START_BLOCK = '\x0b'
-END_BLOCK = '\x1c\x0d'
 
 
 class MllpListener:
     """ This is a class for listening to a TP port to rectrive MLLP HL7v2 messages """
-    def __init__(self):
-        self.ack_type = 'AA'
+    def __init__(self, ssl_context=None, timeout: int=30,
+                 max_message_size: int=DEFAULT_MAX_MESSAGE_SIZE):
+
+        self.ssl_context = ssl_context
+        self.timeout = timeout
+        self.max_message_size = max_message_size
 
     def handle_data(self, data: Message):
         """ This is an empty handler that users can overwride to handle incoming messages """
 
-    def create_acknowledgement(self, data: str):
-        """ Creates and returns a string acknowledgement message """
-        msg = Message(data)
-        sending_app = msg.get_field_one('MSH-3')
-        sending_fac = msg.get_field_one('MSH-4')
-        receiving_app = msg.get_field_one('MSH-5')
-        receiving_fac = msg.get_field_one('MSH-6')
-        msg_time = msg.get_field_one('MSH-7')
-        control_id = msg.get_field_one('MSH-10')
-        processing_id = msg.get_field_one('MSH-11')
-        version_id = msg.get_field_one('MSH-12')
-        ack = f"{START_BLOCK}MSH|^~\\&|{sending_app}|{sending_fac}|{receiving_app}|{receiving_fac}|{msg_time}||ACK|{control_id}|{processing_id}|{version_id}\rMSA|{self.ack_type}|{control_id}{END_BLOCK}"
-        return ack
-
-
-    def send_ack(self, client_socket, data: str):
+    def send_ack(self, client_socket, data: str, ack_type: str='AA'):
         """ sends acknowledgement to the socket """
-        ack_message = self.create_acknowledgement(data)
-        client_socket.sendall(ack_message.encode())
+        ack = MLLPAcknowledgement(data, ack_type)
+        client_socket.sendall(ack.ack_message.encode())
 
 
     def __handle_client(self, client_socket, ack: bool=True):
@@ -48,30 +35,37 @@ class MllpListener:
         Handle incoming client connections.
         """
         try:
-            data = client_socket.recv(1024)
-            data = data.decode('utf-8').strip()
-            logger.info("Received data: %s", data)
-            if isinstance(data, bytes):
-                data = data.decode('utf-8')
-
-            if data:
-                if data.startswith(START_BLOCK) and data.endswith(END_BLOCK):
-                    data = data[len(START_BLOCK):-len(END_BLOCK)]
-
-                logger.info("Received message: %s", data.split()[0])
-
+            client_socket.settimeout(self.timeout)
+            if self.ssl_context is not None:
+                client_socket = self.ssl_context.wrap_socket(client_socket, server_side=True)
+            reader = MllpFrameReader(client_socket, self.max_message_size)
+            while True:
+                payload = reader.read_frame()
+                if payload is None:
+                    break
+                data = payload.decode('utf-8')
+                msg = Message(data, must_validate=True)
+                if ack and not msg.get_field_one('MSH-10'):
+                    raise ValueError('MSH-10 is required for acknowledgements.')
+                logger.debug("Received data.")
+                logger.debug(f"Received message ID={msg.get_message_id()}")
+                try:
+                    self.handle_data(msg)
+                except Exception as exc:
+                    self._log_client_error(exc)
+                    if ack:
+                        self.send_ack(client_socket, data, 'AE')
+                    break
                 if ack:
-                    logger.info("Sending ACK")
                     self.send_ack(client_socket, data)
-                    logger.info("Sent ACK")
-
-                self.handle_data(Message(data))
-
-        except Exception as e:
-            logger.error("Error handling client: %s", e)
-            traceback.print_exc()
+        except Exception as exc:
+            self._log_client_error(exc)
         finally:
             client_socket.close()
+
+    def _log_client_error(self, exc):
+        logger.error("Error handling client: %s", exc)
+        traceback.print_exc()
 
 
     def start(self, port: int, ack: bool=True):

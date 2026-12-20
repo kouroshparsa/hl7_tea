@@ -17,7 +17,7 @@ def transform(msg: Message, specs: dict):
         new_val = new_val.replace('{now.12}', get_current_date()[:12]) # 12 characters long
         new_val = new_val.replace('{now}', get_current_date()[:12]) # 12 characters long
         new_val = new_val.replace('{random_first_name}', names.get_first_name())
-        new_val = new_val.replace('{random_last_name}', names.get_first_name())
+        new_val = new_val.replace('{random_last_name}', names.get_last_name())
         new_val = substitute_fields(msg, new_val)
         msg.set_field(path, new_val)
 
@@ -33,7 +33,7 @@ def get_current_date() -> str:
 
 def substitute_fields(msg: Message, val: str):
     """ substitutes field values """
-    regex = re.compile(r'{[A-Z][A-Z][A-Z,1-9]\-\d+(\.\d+)?}')
+    regex = re.compile(r'{[A-Z][A-Z0-9]{2}\-\d+(\.\d+){0,2}}')
     matches = [m.group(0) for m in regex.finditer(val)]
     substitutions = []
     for match in matches:

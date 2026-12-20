@@ -15,8 +15,10 @@ class HL7Path:
         self.seg_name, field_subfield = path.split('-')
         field = field_subfield
         self.subfield = None
+        self.subcomponent = None
         if '.' in field_subfield:
-            field, subfield = field_subfield.split('.')[:2]
+            parts = field_subfield.split('.')
+            field, subfield = parts[:2]
             try:
                 self.subfield = int(subfield)
                 if self.subfield < 1:
@@ -24,6 +26,10 @@ class HL7Path:
                                      'It should be >= 1.')
             except ValueError as e:
                 raise ValueError(f'Invalid non-integer subfield {subfield}') from e
+            if len(parts) == 3:
+                self.subcomponent = int(parts[2])
+                if self.subcomponent < 1:
+                    raise ValueError(f'Invalid subcomponent {parts[2]}')
 
         try:
             self.field = int(field)
@@ -38,9 +44,9 @@ class HL7Path:
 
     def validate(self, path: str):
         """ throws an exception when the given path is not a valid HL7v2 path """
-        regex = re.compile(r'^[A-Z][A-Z][A-Z,1-9]\-\d+(\.\d+)?$')
-        if regex.match(path) is None:
-            raise ValueError(f'Invalid HL7 path {path}. It must be like AAA-1.3')
+        regex = re.compile(r'^[A-Z][A-Z0-9]{2}\-\d+(\.\d+){0,2}$')
+        if regex.fullmatch(path) is None:
+            raise ValueError(f'Invalid HL7 path {path}. It must be like AAA-1.3.2')
 
 
     @property

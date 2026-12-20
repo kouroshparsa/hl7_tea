@@ -57,6 +57,33 @@ ZFH|ABC||F||test2@gmail.com|hi"""
         act = dst.content.replace('\r', '\n')
         self.assertEqual(exp, act)
 
+    def test_mapping_custom_encoding(self):
+        src = Message('MSH#%!?@#APP\rPID#1##a%b!c%d')
+        dst = Message()
+        direct_map(src, dst, ['MSH', 'PID-1'])
+        conditional_map(src, dst, 'PID-3', lambda value: True)
+        self.assertEqual('MSH#%!?@#APP\rPID#1##a%b!c%d', dst.content)
+        self.assertEqual(['b', 'd'], dst.get_field_all('PID-3.2'))
+
+    def test_mapping_rejects_different_encoding(self):
+        src = Message('MSH#%!?@#APP\rPID#1')
+        dst = Message('MSH|^~\\&|APP')
+        with self.assertRaises(ValueError):
+            direct_map(src, dst, ['PID'])
+
+    def test_mapping_msh_fields_keeps_encoding(self):
+        src = Message('MSH#%!?@#APP')
+        dst = Message()
+        direct_map(src, dst, ['MSH-2', 'MSH-3'])
+        self.assertEqual('MSH#%!?@#APP', dst.content)
+
+    def test_map_repeated_subcomponents(self):
+        src = Message('MSH|^~\\&|APP\rPID|1||a&b^c&d~e&f^g&h')
+        dst = Message()
+        direct_map(src, dst, ['MSH', 'PID-3.1.2', 'PID-3.2.2'])
+        self.assertEqual(['b', 'f'], dst.get_field_all('PID-3.1.2'))
+        self.assertEqual(['d', 'h'], dst.get_field_all('PID-3.2.2'))
+
 
 if __name__ == "__main__":
     unittest.main()

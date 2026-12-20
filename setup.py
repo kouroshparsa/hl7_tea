@@ -9,7 +9,7 @@ https://github.com/kouroshparsa/hl7_tea
 """
 from setuptools import setup, find_packages
 
-VERSION = '2.0.1'
+VERSION = '3.0.0'
 
 setup(
     name='hl7_tea',

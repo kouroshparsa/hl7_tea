@@ -3,7 +3,9 @@ This module test HL7v2 parsing features
 """
 import unittest
 from datetime import datetime
+from unittest.mock import patch
 from hl7_tea import Message
+from hl7_tea.core import get_subfield
 
 TEST_MSG = """MSH|^~\\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
 EVN|A03|202403270202|||UNKNOWN^RUN^MIDNT^^^^^^^^^^U|20240326
@@ -21,6 +23,19 @@ class TestHelpers(unittest.TestCase):
         msg = Message(TEST_MSG)
         today = datetime(2025, 5, 12, 11, 59)
         self.assertEqual(56, msg.get_patient_age(today))
+
+    def test_get_subfield_with_custom_separator(self):
+        msg = Message('MSH#%!?@#APP\rPID#1##a%b')
+        self.assertEqual('b', get_subfield(msg.get_field_one('PID-3'), 2,
+                                           msg.encoding_chars.component_separator))
+
+    def test_age_uses_current_date_each_call_and_handles_missing(self):
+        msg = Message(TEST_MSG)
+        with patch('hl7_tea.core.message.datetime') as clock:
+            clock.today.return_value = datetime(2026, 5, 1)
+            clock.strptime.return_value = datetime(1969, 4, 14)
+            self.assertEqual(57, msg.get_patient_age())
+        self.assertIsNone(Message('PID|1').get_patient_age())
 
 
 if __name__ == "__main__":

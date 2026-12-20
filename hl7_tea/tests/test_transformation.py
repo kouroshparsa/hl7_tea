@@ -3,6 +3,7 @@ This module test HL7v2 parsing features
 """
 import unittest
 import re
+from unittest.mock import patch
 from hl7_tea import Message
 
 TEST_MSG = """MSH|^~\\&|ADM|RCH|||202403270202||ADT^A03|4425797|P|2.4||||NE
@@ -50,6 +51,17 @@ class TestTransformation(unittest.TestCase):
         msg.transform(specs)
         last_name = msg.get_field_one('PID-5.1')
         self.assertNotEqual('MICROTEST', last_name)
+
+    def test_last_name_uses_last_name_generator(self):
+        msg = Message(TEST_MSG)
+        with patch('hl7_tea.core.transformer.names.get_last_name', return_value='Surname'):
+            msg.transform({'PID-5.1': '{random_last_name}'})
+        self.assertEqual('Surname', msg.get_field_one('PID-5.1'))
+
+    def test_subcomponent_substitution(self):
+        msg = Message('MSH|^~\\&|APP\rPID|1||a^b&c')
+        msg.transform({'NTE-1': '{PID-3.2.2}'})
+        self.assertEqual('c', msg.get_field_one('NTE-1'))
 
 
     def test_field_substitutions(self):
